@@ -1,0 +1,1169 @@
+{
+  "nbformat": 4,
+  "nbformat_minor": 0,
+  "metadata": {
+    "colab": {
+      "provenance": []
+    },
+    "kernelspec": {
+      "name": "python3",
+      "display_name": "Python 3"
+    },
+    "language_info": {
+      "name": "python"
+    }
+  },
+  "cells": [
+    {
+      "cell_type": "code",
+      "execution_count": 2,
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/",
+          "height": 73
+        },
+        "id": "IovfIPsWOLdZ",
+        "outputId": "eb28bb83-048a-4c67-e08f-545f2ad5d80e"
+      },
+      "outputs": [
+        {
+          "output_type": "display_data",
+          "data": {
+            "text/plain": [
+              "<IPython.core.display.HTML object>"
+            ],
+            "text/html": [
+              "\n",
+              "     <input type=\"file\" id=\"files-b0bfeecd-75ff-44dd-9d36-4920bda25b51\" name=\"files[]\" multiple disabled\n",
+              "        style=\"border:none\" />\n",
+              "     <output id=\"result-b0bfeecd-75ff-44dd-9d36-4920bda25b51\">\n",
+              "      Upload widget is only available when the cell has been executed in the\n",
+              "      current browser session. Please rerun this cell to enable.\n",
+              "      </output>\n",
+              "      <script>// Copyright 2017 Google LLC\n",
+              "//\n",
+              "// Licensed under the Apache License, Version 2.0 (the \"License\");\n",
+              "// you may not use this file except in compliance with the License.\n",
+              "// You may obtain a copy of the License at\n",
+              "//\n",
+              "//      http://www.apache.org/licenses/LICENSE-2.0\n",
+              "//\n",
+              "// Unless required by applicable law or agreed to in writing, software\n",
+              "// distributed under the License is distributed on an \"AS IS\" BASIS,\n",
+              "// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n",
+              "// See the License for the specific language governing permissions and\n",
+              "// limitations under the License.\n",
+              "\n",
+              "/**\n",
+              " * @fileoverview Helpers for google.colab Python module.\n",
+              " */\n",
+              "(function(scope) {\n",
+              "function span(text, styleAttributes = {}) {\n",
+              "  const element = document.createElement('span');\n",
+              "  element.textContent = text;\n",
+              "  for (const key of Object.keys(styleAttributes)) {\n",
+              "    element.style[key] = styleAttributes[key];\n",
+              "  }\n",
+              "  return element;\n",
+              "}\n",
+              "\n",
+              "// Max number of bytes which will be uploaded at a time.\n",
+              "const MAX_PAYLOAD_SIZE = 100 * 1024;\n",
+              "\n",
+              "function _uploadFiles(inputId, outputId) {\n",
+              "  const steps = uploadFilesStep(inputId, outputId);\n",
+              "  const outputElement = document.getElementById(outputId);\n",
+              "  // Cache steps on the outputElement to make it available for the next call\n",
+              "  // to uploadFilesContinue from Python.\n",
+              "  outputElement.steps = steps;\n",
+              "\n",
+              "  return _uploadFilesContinue(outputId);\n",
+              "}\n",
+              "\n",
+              "// This is roughly an async generator (not supported in the browser yet),\n",
+              "// where there are multiple asynchronous steps and the Python side is going\n",
+              "// to poll for completion of each step.\n",
+              "// This uses a Promise to block the python side on completion of each step,\n",
+              "// then passes the result of the previous step as the input to the next step.\n",
+              "function _uploadFilesContinue(outputId) {\n",
+              "  const outputElement = document.getElementById(outputId);\n",
+              "  const steps = outputElement.steps;\n",
+              "\n",
+              "  const next = steps.next(outputElement.lastPromiseValue);\n",
+              "  return Promise.resolve(next.value.promise).then((value) => {\n",
+              "    // Cache the last promise value to make it available to the next\n",
+              "    // step of the generator.\n",
+              "    outputElement.lastPromiseValue = value;\n",
+              "    return next.value.response;\n",
+              "  });\n",
+              "}\n",
+              "\n",
+              "/**\n",
+              " * Generator function which is called between each async step of the upload\n",
+              " * process.\n",
+              " * @param {string} inputId Element ID of the input file picker element.\n",
+              " * @param {string} outputId Element ID of the output display.\n",
+              " * @return {!Iterable<!Object>} Iterable of next steps.\n",
+              " */\n",
+              "function* uploadFilesStep(inputId, outputId) {\n",
+              "  const inputElement = document.getElementById(inputId);\n",
+              "  inputElement.disabled = false;\n",
+              "\n",
+              "  const outputElement = document.getElementById(outputId);\n",
+              "  outputElement.innerHTML = '';\n",
+              "\n",
+              "  const pickedPromise = new Promise((resolve) => {\n",
+              "    inputElement.addEventListener('change', (e) => {\n",
+              "      resolve(e.target.files);\n",
+              "    });\n",
+              "  });\n",
+              "\n",
+              "  const cancel = document.createElement('button');\n",
+              "  inputElement.parentElement.appendChild(cancel);\n",
+              "  cancel.textContent = 'Cancel upload';\n",
+              "  const cancelPromise = new Promise((resolve) => {\n",
+              "    cancel.onclick = () => {\n",
+              "      resolve(null);\n",
+              "    };\n",
+              "  });\n",
+              "\n",
+              "  // Wait for the user to pick the files.\n",
+              "  const files = yield {\n",
+              "    promise: Promise.race([pickedPromise, cancelPromise]),\n",
+              "    response: {\n",
+              "      action: 'starting',\n",
+              "    }\n",
+              "  };\n",
+              "\n",
+              "  cancel.remove();\n",
+              "\n",
+              "  // Disable the input element since further picks are not allowed.\n",
+              "  inputElement.disabled = true;\n",
+              "\n",
+              "  if (!files) {\n",
+              "    return {\n",
+              "      response: {\n",
+              "        action: 'complete',\n",
+              "      }\n",
+              "    };\n",
+              "  }\n",
+              "\n",
+              "  for (const file of files) {\n",
+              "    const li = document.createElement('li');\n",
+              "    li.append(span(file.name, {fontWeight: 'bold'}));\n",
+              "    li.append(span(\n",
+              "        `(${file.type || 'n/a'}) - ${file.size} bytes, ` +\n",
+              "        `last modified: ${\n",
+              "            file.lastModifiedDate ? file.lastModifiedDate.toLocaleDateString() :\n",
+              "                                    'n/a'} - `));\n",
+              "    const percent = span('0% done');\n",
+              "    li.appendChild(percent);\n",
+              "\n",
+              "    outputElement.appendChild(li);\n",
+              "\n",
+              "    const fileDataPromise = new Promise((resolve) => {\n",
+              "      const reader = new FileReader();\n",
+              "      reader.onload = (e) => {\n",
+              "        resolve(e.target.result);\n",
+              "      };\n",
+              "      reader.readAsArrayBuffer(file);\n",
+              "    });\n",
+              "    // Wait for the data to be ready.\n",
+              "    let fileData = yield {\n",
+              "      promise: fileDataPromise,\n",
+              "      response: {\n",
+              "        action: 'continue',\n",
+              "      }\n",
+              "    };\n",
+              "\n",
+              "    // Use a chunked sending to avoid message size limits. See b/62115660.\n",
+              "    let position = 0;\n",
+              "    do {\n",
+              "      const length = Math.min(fileData.byteLength - position, MAX_PAYLOAD_SIZE);\n",
+              "      const chunk = new Uint8Array(fileData, position, length);\n",
+              "      position += length;\n",
+              "\n",
+              "      const base64 = btoa(String.fromCharCode.apply(null, chunk));\n",
+              "      yield {\n",
+              "        response: {\n",
+              "          action: 'append',\n",
+              "          file: file.name,\n",
+              "          data: base64,\n",
+              "        },\n",
+              "      };\n",
+              "\n",
+              "      let percentDone = fileData.byteLength === 0 ?\n",
+              "          100 :\n",
+              "          Math.round((position / fileData.byteLength) * 100);\n",
+              "      percent.textContent = `${percentDone}% done`;\n",
+              "\n",
+              "    } while (position < fileData.byteLength);\n",
+              "  }\n",
+              "\n",
+              "  // All done.\n",
+              "  yield {\n",
+              "    response: {\n",
+              "      action: 'complete',\n",
+              "    }\n",
+              "  };\n",
+              "}\n",
+              "\n",
+              "scope.google = scope.google || {};\n",
+              "scope.google.colab = scope.google.colab || {};\n",
+              "scope.google.colab._files = {\n",
+              "  _uploadFiles,\n",
+              "  _uploadFilesContinue,\n",
+              "};\n",
+              "})(self);\n",
+              "</script> "
+            ]
+          },
+          "metadata": {}
+        },
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "Saving weather_data.csv to weather_data (1).csv\n"
+          ]
+        }
+      ],
+      "source": [
+        "from google.colab import files\n",
+        "uploaded = files.upload()"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "import pandas as pd\n",
+        "\n",
+        "df = pd.read_csv(\"weather_data.csv\")\n",
+        "df.head()"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/",
+          "height": 206
+        },
+        "id": "EBoy0T7BPL_i",
+        "outputId": "c5936f7c-644b-48ad-9335-fdcbe800f32e"
+      },
+      "execution_count": 3,
+      "outputs": [
+        {
+          "output_type": "execute_result",
+          "data": {
+            "text/plain": [
+              "         Date      City  Temperature   Humidity\n",
+              "0  2023-01-01  İstanbul    16.151138  61.351535\n",
+              "1  2023-01-02     Bursa    33.735633  54.334652\n",
+              "2  2023-01-03     Bursa    22.349836  77.209762\n",
+              "3  2023-01-04     İzmir     7.191749  71.983702\n",
+              "4  2023-01-05    Ankara    10.547860  73.048585"
+            ],
+            "text/html": [
+              "\n",
+              "  <div id=\"df-ffa3a832-4a5a-4ed8-b8b3-3c244d2860bd\" class=\"colab-df-container\">\n",
+              "    <div>\n",
+              "<style scoped>\n",
+              "    .dataframe tbody tr th:only-of-type {\n",
+              "        vertical-align: middle;\n",
+              "    }\n",
+              "\n",
+              "    .dataframe tbody tr th {\n",
+              "        vertical-align: top;\n",
+              "    }\n",
+              "\n",
+              "    .dataframe thead th {\n",
+              "        text-align: right;\n",
+              "    }\n",
+              "</style>\n",
+              "<table border=\"1\" class=\"dataframe\">\n",
+              "  <thead>\n",
+              "    <tr style=\"text-align: right;\">\n",
+              "      <th></th>\n",
+              "      <th>Date</th>\n",
+              "      <th>City</th>\n",
+              "      <th>Temperature</th>\n",
+              "      <th>Humidity</th>\n",
+              "    </tr>\n",
+              "  </thead>\n",
+              "  <tbody>\n",
+              "    <tr>\n",
+              "      <th>0</th>\n",
+              "      <td>2023-01-01</td>\n",
+              "      <td>İstanbul</td>\n",
+              "      <td>16.151138</td>\n",
+              "      <td>61.351535</td>\n",
+              "    </tr>\n",
+              "    <tr>\n",
+              "      <th>1</th>\n",
+              "      <td>2023-01-02</td>\n",
+              "      <td>Bursa</td>\n",
+              "      <td>33.735633</td>\n",
+              "      <td>54.334652</td>\n",
+              "    </tr>\n",
+              "    <tr>\n",
+              "      <th>2</th>\n",
+              "      <td>2023-01-03</td>\n",
+              "      <td>Bursa</td>\n",
+              "      <td>22.349836</td>\n",
+              "      <td>77.209762</td>\n",
+              "    </tr>\n",
+              "    <tr>\n",
+              "      <th>3</th>\n",
+              "      <td>2023-01-04</td>\n",
+              "      <td>İzmir</td>\n",
+              "      <td>7.191749</td>\n",
+              "      <td>71.983702</td>\n",
+              "    </tr>\n",
+              "    <tr>\n",
+              "      <th>4</th>\n",
+              "      <td>2023-01-05</td>\n",
+              "      <td>Ankara</td>\n",
+              "      <td>10.547860</td>\n",
+              "      <td>73.048585</td>\n",
+              "    </tr>\n",
+              "  </tbody>\n",
+              "</table>\n",
+              "</div>\n",
+              "    <div class=\"colab-df-buttons\">\n",
+              "\n",
+              "  <div class=\"colab-df-container\">\n",
+              "    <button class=\"colab-df-convert\" onclick=\"convertToInteractive('df-ffa3a832-4a5a-4ed8-b8b3-3c244d2860bd')\"\n",
+              "            title=\"Convert this dataframe to an interactive table.\"\n",
+              "            style=\"display:none;\">\n",
+              "\n",
+              "  <svg xmlns=\"http://www.w3.org/2000/svg\" height=\"24px\" viewBox=\"0 -960 960 960\">\n",
+              "    <path d=\"M120-120v-720h720v720H120Zm60-500h600v-160H180v160Zm220 220h160v-160H400v160Zm0 220h160v-160H400v160ZM180-400h160v-160H180v160Zm440 0h160v-160H620v160ZM180-180h160v-160H180v160Zm440 0h160v-160H620v160Z\"/>\n",
+              "  </svg>\n",
+              "    </button>\n",
+              "\n",
+              "  <style>\n",
+              "    .colab-df-container {\n",
+              "      display:flex;\n",
+              "      gap: 12px;\n",
+              "    }\n",
+              "\n",
+              "    .colab-df-convert {\n",
+              "      background-color: #E8F0FE;\n",
+              "      border: none;\n",
+              "      border-radius: 50%;\n",
+              "      cursor: pointer;\n",
+              "      display: none;\n",
+              "      fill: #1967D2;\n",
+              "      height: 32px;\n",
+              "      padding: 0 0 0 0;\n",
+              "      width: 32px;\n",
+              "    }\n",
+              "\n",
+              "    .colab-df-convert:hover {\n",
+              "      background-color: #E2EBFA;\n",
+              "      box-shadow: 0px 1px 2px rgba(60, 64, 67, 0.3), 0px 1px 3px 1px rgba(60, 64, 67, 0.15);\n",
+              "      fill: #174EA6;\n",
+              "    }\n",
+              "\n",
+              "    .colab-df-buttons div {\n",
+              "      margin-bottom: 4px;\n",
+              "    }\n",
+              "\n",
+              "    [theme=dark] .colab-df-convert {\n",
+              "      background-color: #3B4455;\n",
+              "      fill: #D2E3FC;\n",
+              "    }\n",
+              "\n",
+              "    [theme=dark] .colab-df-convert:hover {\n",
+              "      background-color: #434B5C;\n",
+              "      box-shadow: 0px 1px 3px 1px rgba(0, 0, 0, 0.15);\n",
+              "      filter: drop-shadow(0px 1px 2px rgba(0, 0, 0, 0.3));\n",
+              "      fill: #FFFFFF;\n",
+              "    }\n",
+              "  </style>\n",
+              "\n",
+              "    <script>\n",
+              "      const buttonEl =\n",
+              "        document.querySelector('#df-ffa3a832-4a5a-4ed8-b8b3-3c244d2860bd button.colab-df-convert');\n",
+              "      buttonEl.style.display =\n",
+              "        google.colab.kernel.accessAllowed ? 'block' : 'none';\n",
+              "\n",
+              "      async function convertToInteractive(key) {\n",
+              "        const element = document.querySelector('#df-ffa3a832-4a5a-4ed8-b8b3-3c244d2860bd');\n",
+              "        const dataTable =\n",
+              "          await google.colab.kernel.invokeFunction('convertToInteractive',\n",
+              "                                                    [key], {});\n",
+              "        if (!dataTable) return;\n",
+              "\n",
+              "        const docLinkHtml = 'Like what you see? Visit the ' +\n",
+              "          '<a target=\"_blank\" href=https://colab.research.google.com/notebooks/data_table.ipynb>data table notebook</a>'\n",
+              "          + ' to learn more about interactive tables.';\n",
+              "        element.innerHTML = '';\n",
+              "        dataTable['output_type'] = 'display_data';\n",
+              "        await google.colab.output.renderOutput(dataTable, element);\n",
+              "        const docLink = document.createElement('div');\n",
+              "        docLink.innerHTML = docLinkHtml;\n",
+              "        element.appendChild(docLink);\n",
+              "      }\n",
+              "    </script>\n",
+              "  </div>\n",
+              "\n",
+              "\n",
+              "    <div id=\"df-16c55d1a-941a-455e-84df-62742377fce6\">\n",
+              "      <button class=\"colab-df-quickchart\" onclick=\"quickchart('df-16c55d1a-941a-455e-84df-62742377fce6')\"\n",
+              "                title=\"Suggest charts\"\n",
+              "                style=\"display:none;\">\n",
+              "\n",
+              "<svg xmlns=\"http://www.w3.org/2000/svg\" height=\"24px\"viewBox=\"0 0 24 24\"\n",
+              "     width=\"24px\">\n",
+              "    <g>\n",
+              "        <path d=\"M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z\"/>\n",
+              "    </g>\n",
+              "</svg>\n",
+              "      </button>\n",
+              "\n",
+              "<style>\n",
+              "  .colab-df-quickchart {\n",
+              "      --bg-color: #E8F0FE;\n",
+              "      --fill-color: #1967D2;\n",
+              "      --hover-bg-color: #E2EBFA;\n",
+              "      --hover-fill-color: #174EA6;\n",
+              "      --disabled-fill-color: #AAA;\n",
+              "      --disabled-bg-color: #DDD;\n",
+              "  }\n",
+              "\n",
+              "  [theme=dark] .colab-df-quickchart {\n",
+              "      --bg-color: #3B4455;\n",
+              "      --fill-color: #D2E3FC;\n",
+              "      --hover-bg-color: #434B5C;\n",
+              "      --hover-fill-color: #FFFFFF;\n",
+              "      --disabled-bg-color: #3B4455;\n",
+              "      --disabled-fill-color: #666;\n",
+              "  }\n",
+              "\n",
+              "  .colab-df-quickchart {\n",
+              "    background-color: var(--bg-color);\n",
+              "    border: none;\n",
+              "    border-radius: 50%;\n",
+              "    cursor: pointer;\n",
+              "    display: none;\n",
+              "    fill: var(--fill-color);\n",
+              "    height: 32px;\n",
+              "    padding: 0;\n",
+              "    width: 32px;\n",
+              "  }\n",
+              "\n",
+              "  .colab-df-quickchart:hover {\n",
+              "    background-color: var(--hover-bg-color);\n",
+              "    box-shadow: 0 1px 2px rgba(60, 64, 67, 0.3), 0 1px 3px 1px rgba(60, 64, 67, 0.15);\n",
+              "    fill: var(--button-hover-fill-color);\n",
+              "  }\n",
+              "\n",
+              "  .colab-df-quickchart-complete:disabled,\n",
+              "  .colab-df-quickchart-complete:disabled:hover {\n",
+              "    background-color: var(--disabled-bg-color);\n",
+              "    fill: var(--disabled-fill-color);\n",
+              "    box-shadow: none;\n",
+              "  }\n",
+              "\n",
+              "  .colab-df-spinner {\n",
+              "    border: 2px solid var(--fill-color);\n",
+              "    border-color: transparent;\n",
+              "    border-bottom-color: var(--fill-color);\n",
+              "    animation:\n",
+              "      spin 1s steps(1) infinite;\n",
+              "  }\n",
+              "\n",
+              "  @keyframes spin {\n",
+              "    0% {\n",
+              "      border-color: transparent;\n",
+              "      border-bottom-color: var(--fill-color);\n",
+              "      border-left-color: var(--fill-color);\n",
+              "    }\n",
+              "    20% {\n",
+              "      border-color: transparent;\n",
+              "      border-left-color: var(--fill-color);\n",
+              "      border-top-color: var(--fill-color);\n",
+              "    }\n",
+              "    30% {\n",
+              "      border-color: transparent;\n",
+              "      border-left-color: var(--fill-color);\n",
+              "      border-top-color: var(--fill-color);\n",
+              "      border-right-color: var(--fill-color);\n",
+              "    }\n",
+              "    40% {\n",
+              "      border-color: transparent;\n",
+              "      border-right-color: var(--fill-color);\n",
+              "      border-top-color: var(--fill-color);\n",
+              "    }\n",
+              "    60% {\n",
+              "      border-color: transparent;\n",
+              "      border-right-color: var(--fill-color);\n",
+              "    }\n",
+              "    80% {\n",
+              "      border-color: transparent;\n",
+              "      border-right-color: var(--fill-color);\n",
+              "      border-bottom-color: var(--fill-color);\n",
+              "    }\n",
+              "    90% {\n",
+              "      border-color: transparent;\n",
+              "      border-bottom-color: var(--fill-color);\n",
+              "    }\n",
+              "  }\n",
+              "</style>\n",
+              "\n",
+              "      <script>\n",
+              "        async function quickchart(key) {\n",
+              "          const quickchartButtonEl =\n",
+              "            document.querySelector('#' + key + ' button');\n",
+              "          quickchartButtonEl.disabled = true;  // To prevent multiple clicks.\n",
+              "          quickchartButtonEl.classList.add('colab-df-spinner');\n",
+              "          try {\n",
+              "            const charts = await google.colab.kernel.invokeFunction(\n",
+              "                'suggestCharts', [key], {});\n",
+              "          } catch (error) {\n",
+              "            console.error('Error during call to suggestCharts:', error);\n",
+              "          }\n",
+              "          quickchartButtonEl.classList.remove('colab-df-spinner');\n",
+              "          quickchartButtonEl.classList.add('colab-df-quickchart-complete');\n",
+              "        }\n",
+              "        (() => {\n",
+              "          let quickchartButtonEl =\n",
+              "            document.querySelector('#df-16c55d1a-941a-455e-84df-62742377fce6 button');\n",
+              "          quickchartButtonEl.style.display =\n",
+              "            google.colab.kernel.accessAllowed ? 'block' : 'none';\n",
+              "        })();\n",
+              "      </script>\n",
+              "    </div>\n",
+              "\n",
+              "    </div>\n",
+              "  </div>\n"
+            ],
+            "application/vnd.google.colaboratory.intrinsic+json": {
+              "type": "dataframe",
+              "variable_name": "df",
+              "summary": "{\n  \"name\": \"df\",\n  \"rows\": 100,\n  \"fields\": [\n    {\n      \"column\": \"Date\",\n      \"properties\": {\n        \"dtype\": \"object\",\n        \"num_unique_values\": 100,\n        \"samples\": [\n          \"2023-03-25\",\n          \"2023-02-23\",\n          \"2023-03-12\"\n        ],\n        \"semantic_type\": \"\",\n        \"description\": \"\"\n      }\n    },\n    {\n      \"column\": \"City\",\n      \"properties\": {\n        \"dtype\": \"category\",\n        \"num_unique_values\": 5,\n        \"samples\": [\n          \"Bursa\",\n          \"Antalya\",\n          \"\\u0130zmir\"\n        ],\n        \"semantic_type\": \"\",\n        \"description\": \"\"\n      }\n    },\n    {\n      \"column\": \"Temperature\",\n      \"properties\": {\n        \"dtype\": \"number\",\n        \"std\": 10.562809892930453,\n        \"min\": -3.802847135899428,\n        \"max\": 34.80309035726992,\n        \"num_unique_values\": 100,\n        \"samples\": [\n          13.885106734976844,\n          26.71118014939958,\n          31.432846945712832\n        ],\n        \"semantic_type\": \"\",\n        \"description\": \"\"\n      }\n    },\n    {\n      \"column\": \"Humidity\",\n      \"properties\": {\n        \"dtype\": \"number\",\n        \"std\": 18.20207237194891,\n        \"min\": 30.040148972017903,\n        \"max\": 89.75834057976974,\n        \"num_unique_values\": 100,\n        \"samples\": [\n          42.25849801571293,\n          86.80176979260622,\n          67.21249584756697\n        ],\n        \"semantic_type\": \"\",\n        \"description\": \"\"\n      }\n    }\n  ]\n}"
+            }
+          },
+          "metadata": {},
+          "execution_count": 3
+        }
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "print(df.head())\n",
+        "print(df.tail())\n",
+        "print(df.describe())"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "GAtynrBkPRFq",
+        "outputId": "1e0e4b63-ad4a-4f0f-c3b2-cce8100c8656"
+      },
+      "execution_count": 4,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "         Date      City  Temperature   Humidity\n",
+            "0  2023-01-01  İstanbul    16.151138  61.351535\n",
+            "1  2023-01-02     Bursa    33.735633  54.334652\n",
+            "2  2023-01-03     Bursa    22.349836  77.209762\n",
+            "3  2023-01-04     İzmir     7.191749  71.983702\n",
+            "4  2023-01-05    Ankara    10.547860  73.048585\n",
+            "          Date     City  Temperature   Humidity\n",
+            "95  2023-04-06  Antalya    -0.445999  71.817181\n",
+            "96  2023-04-07   Ankara    -2.456281  66.878091\n",
+            "97  2023-04-08    İzmir    19.871719  39.765404\n",
+            "98  2023-04-09  Antalya    21.732137  32.799733\n",
+            "99  2023-04-10    İzmir    12.896571  57.887549\n",
+            "       Temperature    Humidity\n",
+            "count   100.000000  100.000000\n",
+            "mean     13.933302   61.402382\n",
+            "std      10.562810   18.202072\n",
+            "min      -3.802847   30.040149\n",
+            "25%       5.437379   45.758871\n",
+            "50%      13.949726   63.382368\n",
+            "75%      20.953601   77.757185\n",
+            "max      34.803090   89.758341\n"
+          ]
+        }
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "secim1 = df[[\"Date\", \"City\", \"Temperature\"]]\n",
+        "print(secim1)\n"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "zzT47wUZPr3o",
+        "outputId": "78f63ce7-37c6-499c-9233-8e87ba49207a"
+      },
+      "execution_count": 5,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "          Date      City  Temperature\n",
+            "0   2023-01-01  İstanbul    16.151138\n",
+            "1   2023-01-02     Bursa    33.735633\n",
+            "2   2023-01-03     Bursa    22.349836\n",
+            "3   2023-01-04     İzmir     7.191749\n",
+            "4   2023-01-05    Ankara    10.547860\n",
+            "..         ...       ...          ...\n",
+            "95  2023-04-06   Antalya    -0.445999\n",
+            "96  2023-04-07    Ankara    -2.456281\n",
+            "97  2023-04-08     İzmir    19.871719\n",
+            "98  2023-04-09   Antalya    21.732137\n",
+            "99  2023-04-10     İzmir    12.896571\n",
+            "\n",
+            "[100 rows x 3 columns]\n"
+          ]
+        }
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "secim2 = df[[\"City\", \"Temperature\"]]\n",
+        "print(secim2)"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "2kCFurm7P7yQ",
+        "outputId": "6f83af00-4572-47fc-ce89-f378f8bbbf4a"
+      },
+      "execution_count": 6,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "        City  Temperature\n",
+            "0   İstanbul    16.151138\n",
+            "1      Bursa    33.735633\n",
+            "2      Bursa    22.349836\n",
+            "3      İzmir     7.191749\n",
+            "4     Ankara    10.547860\n",
+            "..       ...          ...\n",
+            "95   Antalya    -0.445999\n",
+            "96    Ankara    -2.456281\n",
+            "97     İzmir    19.871719\n",
+            "98   Antalya    21.732137\n",
+            "99     İzmir    12.896571\n",
+            "\n",
+            "[100 rows x 2 columns]\n"
+          ]
+        }
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "print(df[df[\"Temperature\"] > 30])"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "x-Z0v4LTQCHU",
+        "outputId": "b2d3782c-cb5b-4600-d575-11eb0e8205f6"
+      },
+      "execution_count": 7,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "          Date      City  Temperature   Humidity\n",
+            "1   2023-01-02     Bursa    33.735633  54.334652\n",
+            "19  2023-01-20  İstanbul    32.573845  47.427671\n",
+            "24  2023-01-25   Antalya    33.996659  45.778425\n",
+            "31  2023-02-01    Ankara    34.803090  65.272843\n",
+            "48  2023-02-18     Bursa    34.574152  45.465535\n",
+            "57  2023-02-27     İzmir    31.650439  32.027107\n",
+            "67  2023-03-09  İstanbul    31.194814  58.052741\n",
+            "70  2023-03-12     Bursa    31.432847  67.212496\n",
+            "82  2023-03-24     Bursa    31.724520  35.720562\n",
+            "93  2023-04-04     Bursa    34.451837  87.965946\n"
+          ]
+        }
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "print(df[df[\"City\"] == \"Bursa\"])"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "K_lX9oAEQZD7",
+        "outputId": "af5650bb-9b99-4375-ca3f-82e55a1affe3"
+      },
+      "execution_count": 8,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "          Date   City  Temperature   Humidity\n",
+            "1   2023-01-02  Bursa    33.735633  54.334652\n",
+            "2   2023-01-03  Bursa    22.349836  77.209762\n",
+            "9   2023-01-10  Bursa    -0.828552  46.953948\n",
+            "18  2023-01-19  Bursa    11.839917  89.420705\n",
+            "20  2023-01-21  Bursa    15.192716  85.060167\n",
+            "29  2023-01-30  Bursa    16.797977  37.454385\n",
+            "35  2023-02-05  Bursa    10.509472  52.806635\n",
+            "37  2023-02-07  Bursa     1.392703  49.667117\n",
+            "43  2023-02-13  Bursa     4.883422  82.394517\n",
+            "48  2023-02-18  Bursa    34.574152  45.465535\n",
+            "53  2023-02-23  Bursa    26.711180  86.801770\n",
+            "54  2023-02-24  Bursa    22.935503  84.356208\n",
+            "61  2023-03-03  Bursa    10.583850  77.643832\n",
+            "63  2023-03-05  Bursa    11.269820  51.838669\n",
+            "68  2023-03-10  Bursa    20.431434  58.867595\n",
+            "70  2023-03-12  Bursa    31.432847  67.212496\n",
+            "73  2023-03-15  Bursa     6.820626  83.352480\n",
+            "77  2023-03-19  Bursa    15.233950  45.359607\n",
+            "78  2023-03-20  Bursa    10.978048  79.045619\n",
+            "82  2023-03-24  Bursa    31.724520  35.720562\n",
+            "86  2023-03-28  Bursa     2.478720  79.058142\n",
+            "87  2023-03-29  Bursa     0.112704  37.167972\n",
+            "90  2023-04-01  Bursa    29.813005  35.109520\n",
+            "93  2023-04-04  Bursa    34.451837  87.965946\n"
+          ]
+        }
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "f1 = df[(df[\"City\"] == \"İstanbul\") & (df[\"Humidity\"] > 60)]\n",
+        "print(f1)"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "hMOg3wlgQybt",
+        "outputId": "0ddff376-59b2-4070-fb78-ad2c4e5177cf"
+      },
+      "execution_count": 9,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "          Date      City  Temperature   Humidity\n",
+            "0   2023-01-01  İstanbul    16.151138  61.351535\n",
+            "15  2023-01-16  İstanbul    22.216011  79.644751\n",
+            "17  2023-01-18  İstanbul    14.815879  75.444382\n",
+            "26  2023-01-27  İstanbul    -3.340537  62.062040\n",
+            "28  2023-01-29  İstanbul    17.477574  60.306731\n",
+            "30  2023-01-31  İstanbul     6.095407  73.879355\n",
+            "41  2023-02-11  İstanbul     3.730291  74.929572\n",
+            "59  2023-03-01  İstanbul    28.375876  64.526427\n",
+            "64  2023-03-06  İstanbul    25.948734  78.551780\n",
+            "65  2023-03-07  İstanbul    -1.151388  76.377752\n",
+            "71  2023-03-13  İstanbul    21.816357  78.974659\n",
+            "91  2023-04-02  İstanbul    17.702022  64.275133\n"
+          ]
+        }
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "f2 = df[(df[\"City\"] == \"Ankara\") | (df[\"Temperature\"] < 5)]\n",
+        "print(f2)"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "77yd7dPZRCV_",
+        "outputId": "f6dd2f04-a135-470b-c4bd-ab3c59558a4a"
+      },
+      "execution_count": 10,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "          Date      City  Temperature   Humidity\n",
+            "4   2023-01-05    Ankara    10.547860  73.048585\n",
+            "5   2023-01-06    Ankara    29.323858  39.652508\n",
+            "7   2023-01-08  İstanbul     3.062304  30.341868\n",
+            "9   2023-01-10     Bursa    -0.828552  46.953948\n",
+            "11  2023-01-12    Ankara     5.574377  83.275252\n",
+            "14  2023-01-15     İzmir    -0.182133  44.256152\n",
+            "16  2023-01-17    Ankara    18.295569  50.135854\n",
+            "26  2023-01-27  İstanbul    -3.340537  62.062040\n",
+            "31  2023-02-01    Ankara    34.803090  65.272843\n",
+            "33  2023-02-03    Ankara    16.820497  64.364143\n",
+            "34  2023-02-04   Antalya    -1.667393  65.344750\n",
+            "36  2023-02-06   Antalya     0.534465  74.963871\n",
+            "37  2023-02-07     Bursa     1.392703  49.667117\n",
+            "38  2023-02-08    Ankara     1.761409  43.409540\n",
+            "39  2023-02-09    Ankara     8.683508  68.371837\n",
+            "41  2023-02-11  İstanbul     3.730291  74.929572\n",
+            "42  2023-02-12    Ankara    18.520916  89.106005\n",
+            "43  2023-02-13     Bursa     4.883422  82.394517\n",
+            "47  2023-02-17  İstanbul     4.644439  55.339308\n",
+            "51  2023-02-21   Antalya    -1.228497  82.166757\n",
+            "56  2023-02-26    Ankara     2.644578  48.443266\n",
+            "60  2023-03-02     İzmir    -3.802847  51.085254\n",
+            "62  2023-03-04    Ankara    14.014344  89.758341\n",
+            "65  2023-03-07  İstanbul    -1.151388  76.377752\n",
+            "72  2023-03-14     İzmir     1.943629  69.281052\n",
+            "74  2023-03-16     İzmir     0.841603  78.750369\n",
+            "76  2023-03-18     İzmir    -2.337326  30.040149\n",
+            "80  2023-03-22    Ankara    14.798235  87.135928\n",
+            "81  2023-03-23    Ankara    22.672432  55.052363\n",
+            "85  2023-03-27    Ankara    26.770042  45.700210\n",
+            "86  2023-03-28     Bursa     2.478720  79.058142\n",
+            "87  2023-03-29     Bursa     0.112704  37.167972\n",
+            "88  2023-03-30     İzmir     4.879531  89.601290\n",
+            "89  2023-03-31    Ankara    11.426421  48.129913\n",
+            "92  2023-04-03   Antalya     1.730728  30.377030\n",
+            "95  2023-04-06   Antalya    -0.445999  71.817181\n",
+            "96  2023-04-07    Ankara    -2.456281  66.878091\n"
+          ]
+        }
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "f3 = df[(df[\"Temperature\"] < 10) | (df[\"Humidity\"] > 70)]\n",
+        "print(f3)"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "WY-OBRD6RdzE",
+        "outputId": "c4c16b6c-e4a5-408a-d866-566f70012622"
+      },
+      "execution_count": 11,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "          Date      City  Temperature   Humidity\n",
+            "2   2023-01-03     Bursa    22.349836  77.209762\n",
+            "3   2023-01-04     İzmir     7.191749  71.983702\n",
+            "4   2023-01-05    Ankara    10.547860  73.048585\n",
+            "6   2023-01-07  İstanbul     6.653819  56.474978\n",
+            "7   2023-01-08  İstanbul     3.062304  30.341868\n",
+            "..         ...       ...          ...        ...\n",
+            "88  2023-03-30     İzmir     4.879531  89.601290\n",
+            "92  2023-04-03   Antalya     1.730728  30.377030\n",
+            "93  2023-04-04     Bursa    34.451837  87.965946\n",
+            "95  2023-04-06   Antalya    -0.445999  71.817181\n",
+            "96  2023-04-07    Ankara    -2.456281  66.878091\n",
+            "\n",
+            "[61 rows x 4 columns]\n"
+          ]
+        }
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "print(df.sort_values(\"Temperature\", ascending=False).head(10))"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "tHB0F01cRhNw",
+        "outputId": "9df75332-0025-4a17-ab45-616e42f47a63"
+      },
+      "execution_count": 12,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "          Date      City  Temperature   Humidity\n",
+            "31  2023-02-01    Ankara    34.803090  65.272843\n",
+            "48  2023-02-18     Bursa    34.574152  45.465535\n",
+            "93  2023-04-04     Bursa    34.451837  87.965946\n",
+            "24  2023-01-25   Antalya    33.996659  45.778425\n",
+            "1   2023-01-02     Bursa    33.735633  54.334652\n",
+            "19  2023-01-20  İstanbul    32.573845  47.427671\n",
+            "82  2023-03-24     Bursa    31.724520  35.720562\n",
+            "57  2023-02-27     İzmir    31.650439  32.027107\n",
+            "70  2023-03-12     Bursa    31.432847  67.212496\n",
+            "67  2023-03-09  İstanbul    31.194814  58.052741\n"
+          ]
+        }
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "print(df.sort_values(\"Humidity\", ascending=False))"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "UHT_DORSRp7v",
+        "outputId": "38ba8874-5b8c-4584-e8c3-c576903d9962"
+      },
+      "execution_count": 13,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "          Date      City  Temperature   Humidity\n",
+            "62  2023-03-04    Ankara    14.014344  89.758341\n",
+            "88  2023-03-30     İzmir     4.879531  89.601290\n",
+            "18  2023-01-19     Bursa    11.839917  89.420705\n",
+            "84  2023-03-26   Antalya     7.225329  89.169447\n",
+            "42  2023-02-12    Ankara    18.520916  89.106005\n",
+            "..         ...       ...          ...        ...\n",
+            "50  2023-02-20     İzmir    10.864251  31.838272\n",
+            "75  2023-03-17   Antalya     9.730327  31.486492\n",
+            "92  2023-04-03   Antalya     1.730728  30.377030\n",
+            "7   2023-01-08  İstanbul     3.062304  30.341868\n",
+            "76  2023-03-18     İzmir    -2.337326  30.040149\n",
+            "\n",
+            "[100 rows x 4 columns]\n"
+          ]
+        }
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "print(df.sort_values(\"City\", ascending=True))"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "lA995thRRs0-",
+        "outputId": "26bab62f-908b-4409-ddd5-dee3f5e15664"
+      },
+      "execution_count": 14,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "          Date    City  Temperature   Humidity\n",
+            "85  2023-03-27  Ankara    26.770042  45.700210\n",
+            "33  2023-02-03  Ankara    16.820497  64.364143\n",
+            "42  2023-02-12  Ankara    18.520916  89.106005\n",
+            "31  2023-02-01  Ankara    34.803090  65.272843\n",
+            "62  2023-03-04  Ankara    14.014344  89.758341\n",
+            "..         ...     ...          ...        ...\n",
+            "32  2023-02-02   İzmir     9.319605  81.022224\n",
+            "40  2023-02-10   İzmir    20.694089  77.423249\n",
+            "76  2023-03-18   İzmir    -2.337326  30.040149\n",
+            "52  2023-02-22   İzmir    24.207435  41.911035\n",
+            "99  2023-04-10   İzmir    12.896571  57.887549\n",
+            "\n",
+            "[100 rows x 4 columns]\n"
+          ]
+        }
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "df[\"Temperature_F\"] = (df[\"Temperature\"] * 9/5) + 32\n"
+      ],
+      "metadata": {
+        "id": "mFJiD79cSdFF"
+      },
+      "execution_count": 15,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "df[\"FeelsLike\"] = df[\"Temperature\"] - (df[\"Humidity\"] / 100)\n",
+        "\n",
+        "print(df.head())"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "khKYhgqOSffu",
+        "outputId": "cefc1bf8-6a63-42e7-aa30-028b446b91bc"
+      },
+      "execution_count": 16,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "         Date      City  Temperature   Humidity  Temperature_F  FeelsLike\n",
+            "0  2023-01-01  İstanbul    16.151138  61.351535      61.072048  15.537623\n",
+            "1  2023-01-02     Bursa    33.735633  54.334652      92.724140  33.192287\n",
+            "2  2023-01-03     Bursa    22.349836  77.209762      72.229705  21.577738\n",
+            "3  2023-01-04     İzmir     7.191749  71.983702      44.945147   6.471912\n",
+            "4  2023-01-05    Ankara    10.547860  73.048585      50.986149   9.817374\n"
+          ]
+        }
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "print(df[\"City\"].value_counts())"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "usB_t_1ySq5a",
+        "outputId": "b9366f86-890f-4962-97f6-4b82278a3e3b"
+      },
+      "execution_count": 17,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "City\n",
+            "Bursa       24\n",
+            "İzmir       24\n",
+            "İstanbul    21\n",
+            "Ankara      16\n",
+            "Antalya     15\n",
+            "Name: count, dtype: int64\n"
+          ]
+        }
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "sehir_ort = df.groupby(\"City\")[\"Temperature\"].mean()\n",
+        "print(sehir_ort)"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "Bihj4uEeS0_g",
+        "outputId": "b1ce19be-b346-4f37-d24e-9def969f431f"
+      },
+      "execution_count": 18,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "City\n",
+            "Ankara      14.637553\n",
+            "Antalya      9.510961\n",
+            "Bursa       16.892722\n",
+            "İstanbul    13.715155\n",
+            "İzmir       13.459221\n",
+            "Name: Temperature, dtype: float64\n"
+          ]
+        }
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "print(df.loc[df[\"Temperature\"].idxmax()])"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "6TuXjKPWS3Xy",
+        "outputId": "a5b5c9de-3e34-4830-c741-20b59ab86615"
+      },
+      "execution_count": 19,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "Date             2023-02-01\n",
+            "City                 Ankara\n",
+            "Temperature        34.80309\n",
+            "Humidity          65.272843\n",
+            "Temperature_F     94.645563\n",
+            "FeelsLike         34.150362\n",
+            "Name: 31, dtype: object\n"
+          ]
+        }
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "print(df.loc[df[\"Humidity\"].idxmin()])"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "cAk2LN5dS6CU",
+        "outputId": "24750d79-d34a-4254-bca0-f93580598d8b"
+      },
+      "execution_count": 20,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "Date             2023-03-18\n",
+            "City                  İzmir\n",
+            "Temperature       -2.337326\n",
+            "Humidity          30.040149\n",
+            "Temperature_F     27.792812\n",
+            "FeelsLike         -2.637728\n",
+            "Name: 76, dtype: object\n"
+          ]
+        }
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "sehir_ort.to_excel(\"sehir_sicakliklari.xlsx\")"
+      ],
+      "metadata": {
+        "id": "lVF-MsPAS9Lc"
+      },
+      "execution_count": 22,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "source": [],
+      "metadata": {
+        "id": "4UXW7p1XTKJU"
+      },
+      "execution_count": null,
+      "outputs": []
+    }
+  ]
+}
